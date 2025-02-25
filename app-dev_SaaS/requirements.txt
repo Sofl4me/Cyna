@@ -1,0 +1,10 @@
+sudo apt install npm
+
+# Initialiser le projet Node.js
+npm init -y
+
+# Installer les dépendances nécessaires
+npm install express cors pg pg-hstore sequelize dotenv helmet morgan
+
+# Dépendances de développement
+npm install --save-dev nodemon eslint
