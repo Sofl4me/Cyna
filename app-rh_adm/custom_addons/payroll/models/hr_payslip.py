@@ -8,8 +8,9 @@ import babel
 from dateutil.relativedelta import relativedelta
 from pytz import timezone
 
-from odoo import _, api, fields, models
+from odoo import _, api, fields, models, tools
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.safe_eval import safe_eval
 
 from .base_browsable import (
     BaseBrowsableObject,
@@ -227,44 +228,34 @@ class HrPayslip(models.Model):
         return self.write({"state": "cancel"})
 
     def refund_sheet(self):
-        copied_payslips = self.env["hr.payslip"]
         for payslip in self:
-            # Create a refund slip
             copied_payslip = payslip.copy(
                 {"credit_note": True, "name": _("Refund: %s") % payslip.name}
             )
-            # Assign a number
             number = copied_payslip.number or self.env["ir.sequence"].next_by_code(
                 "salary.slip"
             )
             copied_payslip.write({"number": number})
-            # Validated refund slip
             copied_payslip.with_context(
                 without_compute_sheet=True
             ).action_payslip_done()
-            # Write refund reference on payslip
-            payslip.write(
-                {"refunded_id": copied_payslip.id if copied_payslip else False}
-            )
-            # Add to list of refund slips
-            copied_payslips |= copied_payslip
-        # Action to open list view of refund slips
         formview_ref = self.env.ref("payroll.hr_payslip_view_form", False)
         treeview_ref = self.env.ref("payroll.hr_payslip_view_tree", False)
         res = {
             "name": _("Refund Payslip"),
-            "view_mode": "list, form",
+            "view_mode": "tree, form",
             "view_id": False,
             "res_model": "hr.payslip",
             "type": "ir.actions.act_window",
             "target": "current",
-            "domain": [("id", "in", copied_payslips.ids)],
+            "domain": "[('id', 'in', %s)]" % copied_payslip.ids,
             "views": [
-                (treeview_ref and treeview_ref.id or False, "list"),
+                (treeview_ref and treeview_ref.id or False, "tree"),
                 (formview_ref and formview_ref.id or False, "form"),
             ],
             "context": {},
         }
+        payslip.write({"refunded_id": safe_eval(res["domain"])[0][2][0] or False})
         return res
 
     def unlink(self):
@@ -480,7 +471,10 @@ class HrPayslip(models.Model):
     def _get_tools_dict(self):
         # _get_tools_dict() is intended to be inherited by other private modules
         # to add tools or python libraries available in localdict
-        return {"math": math}  # "math" object is useful for doing calculations
+        return {
+            "math": math,
+            "datetime": datetime,
+        }  # "math" object is useful for doing calculations
 
     def _get_baselocaldict(self, contracts):
         self.ensure_one()
@@ -542,10 +536,10 @@ class HrPayslip(models.Model):
         total = values["quantity"] * values["rate"] * values["amount"] / 100.0
         values["total"] = total
         # set/overwrite the amount computed for this rule in the localdict
-        if rule.code:
-            localdict[rule.code] = total
-            localdict["rules"].dict[rule.code] = rule
-            localdict["result_rules"].dict[rule.code] = BaseBrowsableObject(values)
+        code = rule.code or rule.id
+        localdict[code] = total
+        localdict["rules"].dict[code] = rule
+        localdict["result_rules"].dict[code] = BaseBrowsableObject(values)
         # sum the amount for its salary category
         localdict = self._sum_salary_rule_category(
             localdict, rule.category_id, total - previous_amount
@@ -765,14 +759,15 @@ class HrPayslip(models.Model):
 
     def _compute_name(self):
         for record in self:
-            date_formatted = babel.dates.format_date(
-                date=datetime.combine(record.date_from, time.min),
-                format="MMMM-y",
-                locale=record.env.context.get("lang") or "en_US",
-            )
             record.name = _("Salary Slip of %(name)s for %(dt)s") % {
                 "name": record.employee_id.name,
-                "dt": str(date_formatted),
+                "dt": tools.ustr(
+                    babel.dates.format_date(
+                        date=datetime.combine(record.date_from, time.min),
+                        format="MMMM-y",
+                        locale=record.env.context.get("lang") or "en_US",
+                    )
+                ),
             }
 
     @api.onchange("contract_id")
@@ -789,3 +784,18 @@ class HrPayslip(models.Model):
             return line[0].total
         else:
             return 0.0
+
+    def line_sum_where(self, field_name, value, rules, result_rules):
+        """
+        The method may be used in salary rule code.
+        It will sum the total of the previously computed rules
+        where the given field has the given value.
+        E.g.: total_seq_10 = payslip.line_sum_where("sequence", 10, rules, result_rules)
+        """
+        return sum(
+            [
+                result_rules.dict[code].dict["total"]
+                for code, rule in rules.dict.items()
+                if getattr(rule, field_name) == value
+            ]
+        )
