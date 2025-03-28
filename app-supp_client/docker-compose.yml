@@ -1,0 +1,374 @@
+x-shared:
+  zammad-service: &zammad-service
+    environment: &zammad-environment
+      MEMCACHE_SERVERS: zammad-memcached:11211
+      POSTGRESQL_DB: zammad_production
+      POSTGRESQL_HOST: zammad-postgresql
+      POSTGRESQL_USER: zammad
+      POSTGRESQL_PASS: zammad
+      POSTGRESQL_PORT: 5432
+      POSTGRESQL_OPTIONS: ?pool=50
+      REDIS_URL: redis://zammad-redis:6379
+      BACKUP_DIR: /var/tmp/zammad
+      BACKUP_TIME: "03:00"
+      HOLD_DAYS: "10"
+      TZ: Europe/France
+      ELASTICSEARCH_USER: elastic
+      ELASTICSEARCH_PASS: bigjuicytendersteak
+      ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES: /usr/share/zammad/config/certs/ca/ca.crt
+
+    image: ghcr.io/zammad/zammad:6.4.1-64
+    restart: always
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+    # volumes:
+    #   - zammad-storage:/opt/zammad/storage
+    depends_on:
+      - zammad-memcached
+      - zammad-postgresql
+      - zammad-redis
+
+services:
+  setup:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.3
+    volumes:
+      - certs:/usr/share/elasticsearch/config/certs
+    user: "0"
+    command: >
+      bash -c '
+        if [ x${ELASTIC_PASSWORD} == x ]; then
+          echo "Set the ELASTIC_PASSWORD environment variable in the .env file";
+          exit 1;
+        elif [ x${KIBANA_PASSWORD} == x ]; then
+          echo "Set the KIBANA_PASSWORD environment variable in the .env file";
+          exit 1;
+        fi;
+        if [ ! -f certs/ca.zip ]; then
+          echo "Creating CA";
+          bin/elasticsearch-certutil ca --silent --pem -out config/certs/ca.zip;
+          unzip config/certs/ca.zip -d config/certs;
+        fi;
+        if [ ! -f certs/certs.zip ]; then
+          echo "Creating certs";
+          echo -ne \
+          "instances:\n"\
+          "  - name: zammad-elasticsearch\n"\
+          "    dns:\n"\
+          "      - zammad-elasticsearch\n"\
+          "      - localhost\n"\
+          "    ip:\n"\
+          "      - 127.0.0.1\n"\
+          > config/certs/instances.yml;
+          bin/elasticsearch-certutil cert --silent --pem -out config/certs/certs.zip --in config/certs/instances.yml --ca-cert config/certs/ca/ca.crt --ca-key config/certs/ca/ca.key;
+          unzip config/certs/certs.zip -d config/certs;
+        fi;
+        echo "Setting file permissions"
+        chown -R root:root config/certs;
+        find . -type d -exec chmod 755 \{\} \;;
+        find . -type f -exec chmod 644 \{\} \;;
+        echo "Waiting for Elasticsearch availability";
+        until curl -s --cacert config/certs/ca/ca.crt https://zammad-elasticsearch:9200 | grep -q "missing authentication credentials"; do sleep 30; done;
+        echo "Setting kibana_system password";
+        until curl -s -X POST --cacert config/certs/ca/ca.crt -u elastic:${ELASTIC_PASSWORD} -H "Content-Type: application/json" https://zammad-elasticsearch:9200/_security/user/kibana_system/_password -d "{\"password\":\"${KIBANA_PASSWORD}\"}" | grep -q "^{}"; do sleep 10; done;
+        echo "All done!";
+      '
+    healthcheck:
+      test: ["CMD-SHELL", "[ -f config/certs/zammad-elasticsearch/zammad-elasticsearch.crt ]"]
+      interval: 1s
+      timeout: 5s
+      retries: 120
+    networks:
+      - zammadnet
+
+  zammad-elasticsearch:
+    depends_on:
+      setup:
+        condition: service_healthy
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.3
+    volumes:
+      - certs:/usr/share/elasticsearch/config/certs
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    ports:
+      - ${ES_PORT}:9200
+    environment:
+      - node.name=zammad-elasticsearch
+      - cluster.name=${CLUSTER_NAME}
+      - cluster.initial_master_nodes=zammad-elasticsearch
+      - discovery.seed_hosts=zammad-elasticsearch
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=true
+      - xpack.security.http.ssl.key=certs/zammad-elasticsearch/zammad-elasticsearch.key
+      - xpack.security.http.ssl.certificate=certs/zammad-elasticsearch/zammad-elasticsearch.crt
+      - xpack.security.http.ssl.certificate_authorities=certs/ca/ca.crt
+      - xpack.security.http.ssl.verification_mode=certificate
+      - xpack.security.transport.ssl.enabled=true
+      - xpack.security.transport.ssl.key=certs/zammad-elasticsearch/zammad-elasticsearch.key
+      - xpack.security.transport.ssl.certificate=certs/zammad-elasticsearch/zammad-elasticsearch.crt
+      - xpack.security.transport.ssl.certificate_authorities=certs/ca/ca.crt
+      - xpack.security.transport.ssl.verification_mode=certificate
+      - xpack.license.self_generated.type=${LICENSE}
+    mem_limit: ${MEM_LIMIT}
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -s --cacert config/certs/ca/ca.crt https://localhost:9200 | grep -q 'missing authentication credentials'",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+    networks:
+      - zammadnet
+
+  zammad-backup:
+    <<: *zammad-service
+    command: ["zammad-backup"]
+    volumes:
+      - zammad-backup:/var/tmp/zammad
+      - zammad-storage:/opt/zammad/storage:ro
+      - certs:/usr/share/zammad/config/certs
+    user: 0:0
+    networks:
+      - zammadnet
+
+#  zammad-elasticsearch:
+#    image: bitnami/elasticsearch:8.17.3
+#    restart: always
+#    volumes:
+#      - elasticsearch-data:/bitnami/elasticsearch/data
+#    ports:
+#      - "9200:9200"
+#    environment:
+#      ELASTICSEARCH_ENABLE_SECURITY: 'true'
+#      ELASTICSEARCH_SKIP_TRANSPORT_TLS: 'true'
+#      ELASTICSEARCH_ENABLE_REST_TLS: 'false'
+#      ELASTICSEARCH_PASSWORD: zammad
+#    networks:
+#     - zammadnet
+
+  zammad-init:
+    <<: *zammad-service
+    command: ["zammad-init"]
+    depends_on:
+      - zammad-postgresql
+    volumes:
+      - certs:/usr/share/zammad/config/certs
+    restart: on-failure
+    user: 0:0
+    networks:
+      - zammadnet
+
+  zammad-memcached:
+    command: memcached -m 256M
+    image: memcached:1.6.37-alpine
+    volumes:
+      - certs:/usr/share/zammad/config/certs
+    restart: always
+    networks:
+      - zammadnet
+
+  zammad-nginx:
+    <<: *zammad-service
+    command: ["zammad-nginx"]
+    volumes:
+      - certs:/usr/share/zammad/config/certs
+    expose:
+      - "8080"
+    ports:
+      - "8080:8080"
+    networks:
+      - zammadnet
+    depends_on:
+      - zammad-railsserver
+
+  zammad-postgresql:
+    image: postgres:17.4-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: zammad_production
+      POSTGRES_USER: zammad
+      POSTGRES_PASSWORD: zammad
+    volumes:
+      - postgresql-data:/var/lib/postgresql/data
+      - certs:/usr/share/zammad/config/certs
+    networks:
+      - zammadnet
+
+  zammad-railsserver:
+    <<: *zammad-service
+    command: ["zammad-railsserver"]
+    volumes:
+      - certs:/usr/share/zammad/config/certs
+    networks:
+      - zammadnet
+
+  zammad-redis:
+    image: redis:7.4.2-alpine
+    restart: always
+    volumes:
+      - redis-data:/data
+      - certs:/usr/share/zammad/config/certs
+    networks:
+      - zammadnet
+
+  zammad-scheduler:
+    <<: *zammad-service
+    command: ["zammad-scheduler"]
+    volumes:
+      - certs:/usr/share/zammad/config/certs
+    networks:
+      - zammadnet
+
+  zammad-websocket:
+    <<: *zammad-service
+    command: ["zammad-websocket"]
+    volumes:
+      - certs:/usr/share/zammad/config/certs
+    networks:
+      - zammadnet
+
+  rocketchat:
+    image: rocketchat/rocket.chat:latest
+    restart: always
+    environment:
+      MONGO_URL: mongodb://mongo:27017/rocketchat
+      MONGO_OPLOG_URL: mongodb://mongo:27017/local
+      ROOT_URL: http://localhost:3000
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongo
+
+  mongo:
+    image: mongo:latest
+    restart: always
+    volumes:
+      - mongo-data:/data/db
+
+  guacamole:
+    image: guacamole/guacamole:latest
+    restart: always
+    ports:
+      - "8081:8080"
+    environment:
+      GUACD_HOSTNAME: guacd
+      MYSQL_HOSTNAME: guac-db
+      MYSQL_DATABASE: guacamole_db
+      MYSQL_USER: guacamole
+      MYSQL_PASSWORD: guacpass
+    depends_on:
+      - guacd
+      - guac-db
+      - guac-db-init
+
+  guacd:
+    image: guacamole/guacd:latest
+    restart: always
+
+  guac-db:
+    image: mysql:latest
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: guacamole_db
+      MYSQL_USER: guacamole
+      MYSQL_PASSWORD: guacpass
+    volumes:
+      - guac-db:/var/lib/mysql
+  
+  guac-db-init:
+    image: mysql:latest
+    depends_on:
+      - guac-db
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "sleep 20 &&
+      echo 'Initialisation de la base Guacamole...' &&
+      mysql -hguac-db -uguacamole -pguacpass guacamole_db < /docker-entrypoint-initdb.d/initdb.sql &&
+      echo '✅ Base Guacamole initialisée avec succès.'"
+    volumes:
+      - ./guacamole/init/initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
+    restart: "no"
+
+  logstash:
+    image: logstash:8.17.3
+    restart: always
+    ports:
+      - "5044:5044"
+    volumes:
+      - ./logstash/config/logstash.yml:/usr/share/logstash/config/logstash.yml:ro
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+      - certs:/usr/share/logstash/config/certs
+    environment:
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD}
+      - ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=config/certs/ca/ca.crt
+    depends_on:
+      - zammad-elasticsearch
+    networks:
+      - zammadnet
+
+  kibana:
+    depends_on:
+      zammad-elasticsearch:
+        condition: service_healthy
+    image: docker.elastic.co/kibana/kibana:8.17.3
+    volumes:
+      - certs:/usr/share/kibana/config/certs
+      - kibanadata:/usr/share/kibana/data
+    ports:
+      - ${KIBANA_PORT}:5601
+    environment:
+      - SERVERNAME=kibana
+      - ELASTICSEARCH_HOSTS=https://zammad-elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=${KIBANA_PASSWORD}
+      - ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=config/certs/ca/ca.crt
+    mem_limit: ${MEM_LIMIT}
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -s -I http://localhost:5601 | grep -q 'HTTP/1.1 302 Found'",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 120
+    networks:
+      - zammadnet
+  # kibana:
+  #   image: kibana:8.17.3
+  #   restart: always
+  #   ports:
+  #     - "5601:5601"
+  #   environment:
+  #     ELASTICSEARCH_HOSTS: http://zammad-elasticsearch:9200
+  #     ELASTICSEARCH_USERNAME: kibana_system
+  #     ELASTICSEARCH_PASSWORD: kibanapass
+  #   depends_on:
+  #     - zammad-elasticsearch
+  #     - init-kibana-user
+  #   networks:
+  #     - zammadnet
+
+
+volumes:
+  elasticsearch-data:
+  certs:
+  kibanadata:
+  postgresql-data:
+  redis-data:
+  zammad-backup:
+  zammad-storage:
+  mongo-data:
+  guac-db:
+
+networks:
+  zammadnet:
+    driver: bridge

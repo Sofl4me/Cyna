@@ -1,0 +1,4 @@
+xpack.monitoring.enabled: true
+xpack.monitoring.elasticsearch.hosts: [ "https://elastic:bigjuicytendersteak@zammad-elasticsearch:9200" ]
+xpack.monitoring.elasticsearch.ssl.certificate_authority: /usr/share/logstash/config/certs/ca/ca.crt
+api.http.host: "0.0.0.0"
