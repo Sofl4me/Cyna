@@ -1,0 +1,64 @@
+services:
+  guacamole:
+    image: guacamole/guacamole:latest
+    restart: always
+    ports:
+      - "8081:8080"
+    environment:
+      GUACD_HOSTNAME: guacd
+      MYSQL_HOSTNAME: guac-db
+      MYSQL_DATABASE: guacamole_db
+      MYSQL_USER: guacamole
+      MYSQL_PASSWORD: guacpass
+    depends_on:
+      - guacd
+      - guac-db
+      - guac-db-init
+    networks:
+      - guacamole
+
+  guacd:
+    image: guacamole/guacd:latest
+    restart: always
+    networks:
+      - guacamole
+
+  guac-db:
+    image: mysql:latest
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: guacamole_db
+      MYSQL_USER: guacamole
+      MYSQL_PASSWORD: guacpass
+    volumes:
+      - guac-db:/var/lib/mysql
+    networks:
+      - guacamole
+
+  guac-db-init:
+    image: mysql:latest
+    depends_on:
+      - guac-db
+    entrypoint: ["/bin/sh", "-c"]
+    command: >
+      "sleep 20 &&
+      echo 'Initialisation de la base Guacamole...' &&
+      mysql -hguac-db -uguacamole -pguacpass guacamole_db < /docker-entrypoint-initdb.d/initdb.sql &&
+      echo '✅ Base Guacamole initialisée avec succès.'"
+    volumes:
+      - ./guacamole/init/initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
+    restart: "no"
+    networks:
+      - guacamole
+
+
+networks:
+  guacamole:
+    driver: bridge
+
+volumes:
+  guac-db:
+
+# mkdir -p ./guacamole/init
+# docker run --rm guacamole/guacamole /opt/guacamole/bin/initdb.sh --mysql > ./guacamole/init/initdb.sql

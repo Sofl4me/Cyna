@@ -1,0 +1,45 @@
+services:
+  rocketchat:
+    container_name: rocketchat
+    image: rocketchat/rocket.chat:latest
+    restart: always
+    environment:
+      MONGO_URL: mongodb://mongo:27017/rocketchat
+      MONGO_OPLOG_URL: mongodb://mongo:27017/local
+      ROOT_URL: http://localhost:3000
+      PORT: 3000
+      PROMETHEUS_METRICS: true
+    ports:
+      - "3000:3000"
+    depends_on:
+      - mongo
+    networks:
+      - rocketchat
+
+  mongo:
+    image: mongo:latest
+    container_name: mongo
+    restart: always
+    volumes:
+      - mongo-data:/data/db
+    networks:
+      - rocketchat
+  
+  mongodb-exporter:
+    image: bitnami/mongodb-exporter:latest
+    container_name: mongodb-exporter
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+    ports:
+      - "9216:9216"
+    depends_on:
+      - mongo
+    networks:
+      - rocketchat
+
+volumes:
+  mongo-data:
+
+networks:
+  rocketchat:
+    external: true

@@ -17,7 +17,7 @@ x-shared:
       ELASTICSEARCH_PASS: bigjuicytendersteak
       ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES: /usr/share/zammad/config/certs/ca/ca.crt
 
-    image: ghcr.io/zammad/zammad:6.4.1-64
+    image: zammad-custom
     restart: always
     volumes:
       - zammad-storage:/opt/zammad/storage
@@ -159,8 +159,14 @@ services:
       - zammad-postgresql
     volumes:
       - certs:/usr/share/zammad/config/certs
+    # command: >
+    #   bash -c "
+    #     cd /opt/zammad &&
+    #     bundle exec rake db:create db:migrate &&
+    #     bundle exec rake assets:precompile &&
+    #     bundle exec rails r 'Translation.find_by(locale: \"fr\", source: \"Login::Title\")&.update(value: \"Bienvenue chez Cyra !\")'"
     restart: on-failure
-    user: 0:0
+    user: zammad
     networks:
       - zammadnet
 
@@ -233,70 +239,6 @@ services:
     networks:
       - zammadnet
 
-  rocketchat:
-    image: rocketchat/rocket.chat:latest
-    restart: always
-    environment:
-      MONGO_URL: mongodb://mongo:27017/rocketchat
-      MONGO_OPLOG_URL: mongodb://mongo:27017/local
-      ROOT_URL: http://localhost:3000
-      PORT: 3000
-    ports:
-      - "3000:3000"
-    depends_on:
-      - mongo
-
-  mongo:
-    image: mongo:latest
-    restart: always
-    volumes:
-      - mongo-data:/data/db
-
-  guacamole:
-    image: guacamole/guacamole:latest
-    restart: always
-    ports:
-      - "8081:8080"
-    environment:
-      GUACD_HOSTNAME: guacd
-      MYSQL_HOSTNAME: guac-db
-      MYSQL_DATABASE: guacamole_db
-      MYSQL_USER: guacamole
-      MYSQL_PASSWORD: guacpass
-    depends_on:
-      - guacd
-      - guac-db
-      - guac-db-init
-
-  guacd:
-    image: guacamole/guacd:latest
-    restart: always
-
-  guac-db:
-    image: mysql:latest
-    restart: always
-    environment:
-      MYSQL_ROOT_PASSWORD: rootpass
-      MYSQL_DATABASE: guacamole_db
-      MYSQL_USER: guacamole
-      MYSQL_PASSWORD: guacpass
-    volumes:
-      - guac-db:/var/lib/mysql
-  
-  guac-db-init:
-    image: mysql:latest
-    depends_on:
-      - guac-db
-    entrypoint: ["/bin/sh", "-c"]
-    command: >
-      "sleep 20 &&
-      echo 'Initialisation de la base Guacamole...' &&
-      mysql -hguac-db -uguacamole -pguacpass guacamole_db < /docker-entrypoint-initdb.d/initdb.sql &&
-      echo '✅ Base Guacamole initialisée avec succès.'"
-    volumes:
-      - ./guacamole/init/initdb.sql:/docker-entrypoint-initdb.d/initdb.sql:ro
-    restart: "no"
-
   logstash:
     image: logstash:8.17.3
     restart: always
@@ -357,6 +299,13 @@ services:
   #   networks:
   #     - zammadnet
 
+  statsd-exporter:
+    image: prom/statsd-exporter
+    ports:
+      - "9125:9125/udp"
+      - "9102:9102"
+    networks:
+      - zammadnet
 
 volumes:
   elasticsearch-data:
@@ -366,8 +315,6 @@ volumes:
   redis-data:
   zammad-backup:
   zammad-storage:
-  mongo-data:
-  guac-db:
 
 networks:
   zammadnet:
