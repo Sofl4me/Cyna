@@ -4,20 +4,17 @@ default:
     - docker
   services:
     - name: docker:20.10.16-dind
-  variables:
+variables:
     # Configuration Docker-in-Docker avec TLS
     DOCKER_HOST: tcp://docker:2376
     DOCKER_TLS_CERTDIR: "/certs"
     DOCKER_TLS_VERIFY: 1
     DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+    REGISTRY: registry.gitlab.com/sickow/projet-annuel-cyna
 
 stages:
   - build
   - push
-
-variables:
-  REGISTRY: registry.gitlab.com/sickow/projet-annuel-cyna
-  # Ne pas écraser les variables Docker TLS définies dans le bloc default
 
 before_script:
   - docker info  # Pour vérifier la connexion au daemon Docker
