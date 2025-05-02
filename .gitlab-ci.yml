@@ -1,7 +1,5 @@
 default:
   image: docker:20.10.16
-  services:
-    - docker:20.10.16-dind
   tags:
     - docker
 
@@ -11,9 +9,7 @@ stages:
 
 variables:
   REGISTRY: registry.gitlab.com/sickow/projet-annuel-cyna
-  DOCKER_HOST: tcp://docker:2375
-  DOCKER_TLS_CERTDIR: ""
-  DOCKER_DRIVER: overlay2
+  # Ne pas définir DOCKER_HOST - utiliser socket par défaut
 
 before_script:
   - echo "$CI_JOB_TOKEN" | docker login -u gitlab-ci-token --password-stdin $CI_REGISTRY
