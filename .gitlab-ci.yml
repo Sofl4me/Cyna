@@ -12,6 +12,8 @@ before_script:
 # FRONTEND
 build_frontend:
   stage: build
+  tags:
+    - docker
   script:
     - docker build -t frontend-cyna ./app-dev_SaaS/frontend
     - docker tag frontend-cyna $REGISTRY/frontend-cyna:latest
@@ -20,6 +22,8 @@ build_frontend:
 
 push_frontend:
   stage: push
+  tags:
+    - docker
   script:
     - docker push $REGISTRY/frontend-cyna:latest
   only:
@@ -28,6 +32,8 @@ push_frontend:
 # GIT IMAGE
 build_git:
   stage: build
+  tags:
+    - docker
   script:
     - docker build -t git-cyna ./app-dev_SaaS/git
     - docker tag git-cyna $REGISTRY/git-cyna:latest
@@ -36,6 +42,8 @@ build_git:
 
 push_git:
   stage: push
+  tags:
+    - docker
   script:
     - docker push $REGISTRY/git-cyna:latest
   only:
@@ -44,6 +52,8 @@ push_git:
 # ODOO CUSTOM
 build_odoo:
   stage: build
+  tags:
+    - docker
   script:
     - docker build -t odoo-custom ./app-rh_adm
     - docker tag odoo-custom $REGISTRY/odoo_custom:latest
@@ -52,6 +62,8 @@ build_odoo:
 
 push_odoo:
   stage: push
+  tags:
+    - docker
   script:
     - docker push $REGISTRY/odoo_custom:latest
   only:
@@ -60,6 +72,8 @@ push_odoo:
 # ZAMMAD CUSTOM
 build_zammad:
   stage: build
+  tags:
+    - docker
   script:
     - docker build -t zammad-custom ./app-supp_client/zammad
     - docker tag zammad-custom $REGISTRY/zammad-custom:latest
@@ -68,6 +82,8 @@ build_zammad:
 
 push_zammad:
   stage: push
+  tags:
+    - docker
   script:
     - docker push $REGISTRY/zammad-custom:latest
   only:
