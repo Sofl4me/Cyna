@@ -3,22 +3,19 @@ default:
   tags:
     - docker
   services:
-    - name: docker:20.10.16-dind
+    - docker:20.10.16-dind
+
 variables:
-    # Configuration Docker-in-Docker avec TLS
-    DOCKER_HOST: tcp://docker:2376
-    DOCKER_TLS_CERTDIR: "/certs"
-    DOCKER_TLS_VERIFY: 1
-    DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
-    REGISTRY: registry.gitlab.com/sickow/projet-annuel-cyna
+  DOCKER_TLS_CERTDIR: ""  # 🔹 Désactive TLS
+  REGISTRY: registry.gitlab.com/sickow/projet-annuel-cyna
 
 stages:
   - build
   - push
 
 before_script:
-  - docker info  # Pour vérifier la connexion au daemon Docker
-  - echo "$CI_JOB_TOKEN" | docker login -u gitlab-ci-token --password-stdin $CI_REGISTRY
+  - docker info
+  - echo "$CI_JOB_TOKEN" | docker login -u gitlab-ci-token --password-stdin $REGISTRY
 
 # FRONTEND
 build_frontend:
