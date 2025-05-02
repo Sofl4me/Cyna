@@ -9,7 +9,7 @@ stages:
 
 variables:
   REGISTRY: registry.gitlab.com/sickow/projet-annuel-cyna
-  DOCKER_HOST: tcp://localhost:2375  # Utiliser localhost au lieu de 'docker'
+  DOCKER_TLS_CERTDIR: ""
 
 before_script:
   - docker info  # Pour vérifier la connexion au daemon Docker
