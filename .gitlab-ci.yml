@@ -1,0 +1,74 @@
+stages:
+  - build
+  - push
+
+variables:
+  REGISTRY: registry.gitlab.com/sickow/projet-annuel-cyna
+  DOCKER_TLS_CERTDIR: ""
+
+before_script:
+  - echo "$CI_JOB_TOKEN" | docker login -u gitlab-ci-token --password-stdin $CI_REGISTRY
+
+# FRONTEND
+build_frontend:
+  stage: build
+  script:
+    - docker build -t frontend-cyna ./app-dev_SaaS/frontend
+    - docker tag frontend-cyna $REGISTRY/frontend-cyna:latest
+  only:
+    - dev
+
+push_frontend:
+  stage: push
+  script:
+    - docker push $REGISTRY/frontend-cyna:latest
+  only:
+    - dev
+
+# GIT IMAGE
+build_git:
+  stage: build
+  script:
+    - docker build -t git-cyna ./app-dev_SaaS/git
+    - docker tag git-cyna $REGISTRY/git-cyna:latest
+  only:
+    - dev
+
+push_git:
+  stage: push
+  script:
+    - docker push $REGISTRY/git-cyna:latest
+  only:
+    - dev
+
+# ODOO CUSTOM
+build_odoo:
+  stage: build
+  script:
+    - docker build -t odoo-custom ./app-rh_adm
+    - docker tag odoo-custom $REGISTRY/odoo_custom:latest
+  only:
+    - dev
+
+push_odoo:
+  stage: push
+  script:
+    - docker push $REGISTRY/odoo_custom:latest
+  only:
+    - dev
+
+# ZAMMAD CUSTOM
+build_zammad:
+  stage: build
+  script:
+    - docker build -t zammad-custom ./app-supp_client/zammad
+    - docker tag zammad-custom $REGISTRY/zammad-custom:latest
+  only:
+    - dev
+
+push_zammad:
+  stage: push
+  script:
+    - docker push $REGISTRY/zammad-custom:latest
+  only:
+    - dev
