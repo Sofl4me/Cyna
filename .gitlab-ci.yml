@@ -28,6 +28,8 @@ build_frontend:
 
 push_frontend:
   stage: push
+  needs:
+    - job: build_frontend
   script:
     - docker push $REGISTRY/frontend-cyna:latest
   only:
@@ -44,6 +46,8 @@ build_git:
 
 push_git:
   stage: push
+  needs:
+    - job: build_git
   script:
     - docker push $REGISTRY/git-cyna:latest
   only:
@@ -60,6 +64,8 @@ build_odoo:
 
 push_odoo:
   stage: push
+  needs:
+    - job: build_odoo
   script:
     - docker push $REGISTRY/odoo_custom:latest
   only:
@@ -76,6 +82,8 @@ build_zammad:
 
 push_zammad:
   stage: push
+  needs:
+    - job: build_zammad
   script:
     - docker push $REGISTRY/zammad-custom:latest
   only:
