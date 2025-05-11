@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rocketchat
+  namespace: app-supp-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rocketchat
+  template:
+    metadata:
+      labels:
+        app: rocketchat
+    spec:
+      containers:
+        - name: rocketchat
+          image: rocketchat/rocket.chat:latest
+          env:
+            - name: MONGO_URL
+              value: mongodb://mongo:27017/rocketchat
+            - name: MONGO_OPLOG_URL
+              value: mongodb://mongo:27017/local
+            - name: ROOT_URL
+              value: http://localhost:3000
+            - name: PORT
+              value: "3000"
+            - name: PROMETHEUS_METRICS
+              value: "true"
+          ports:
+            - containerPort: 3000
