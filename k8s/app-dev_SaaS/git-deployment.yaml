@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: git
+  namespace: dev-saas
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: git
+  template:
+    metadata:
+      labels:
+        app: git
+    spec:
+      containers:
+      - name: git
+        image: registry.gitlab.com/sickow/projet-annuel-cyna/git-cyna:latest
+        command: ["git", "--version"]
