@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: guac-init-sql
+  namespace: app-supp-client
+data:
+  initdb.sql: |
+    CREATE TABLE `guacamole_connection_group` (
+      `connection_group_id` int(11) NOT NULL AUTO_INCREMENT,
+      `parent_id` int(11),
+      `connection_group_name` varchar(128) NOT NULL,
+      `type` enum('ORGANIZATIONAL','BALANCING') NOT NULL DEFAULT 'ORGANIZATIONAL',
+      `max_connections` int(11),
+      `max_connections_per_user` int(11),
+      `enable_session_affinity` boolean NOT NULL DEFAULT 0,
+      PRIMARY KEY (`connection_group_id`),
+      UNIQUE KEY `connection_group_name_parent` (`connection_group_name`, `parent_id`),
+      CONSTRAINT `guacamole_connection_group_ibfk_1`
+        FOREIGN KEY (`parent_id`)
+        REFERENCES `guacamole_connection_group` (`connection_group_id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE `guacamole_connection` (
+      `connection_id` int(11) NOT NULL AUTO_INCREMENT,
+      `connection_name` varchar(128) NOT NULL,
+      `parent_id` int(11),
+      `protocol` varchar(32) NOT NULL,
+      `proxy_port` integer,
+      `proxy_hostname` varchar(512),
+      `proxy_encryption_method` enum('NONE', 'SSL'),
+      `max_connections` int(11),
+      `max_connections_per_user` int(11),
+      `connection_weight` int(11),
+      `failover_only` boolean NOT NULL DEFAULT 0,
+      PRIMARY KEY (`connection_id`),
+      UNIQUE KEY `connection_name_parent` (`connection_name`, `parent_id`),
+      CONSTRAINT `guacamole_connection_ibfk_1`
+        FOREIGN KEY (`parent_id`)
+        REFERENCES `guacamole_connection_group` (`connection_group_id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE `guacamole_entity` (
+      `entity_id` int(11) NOT NULL AUTO_INCREMENT,
+      `name` varchar(128) NOT NULL,
+      `type` enum('USER','USER_GROUP') NOT NULL,
+      PRIMARY KEY (`entity_id`),
+      UNIQUE KEY `guacamole_entity_name_scope` (`type`, `name`)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE `guacamole_user` (
+      `user_id` int(11) NOT NULL AUTO_INCREMENT,
+      `entity_id` int(11) NOT NULL,
+      `password_hash` binary(32) NOT NULL,
+      `password_salt` binary(32),
+      `password_date` datetime NOT NULL,
+      `disabled` boolean NOT NULL DEFAULT 0,
+      `expired` boolean NOT NULL DEFAULT 0,
+      `access_window_start` TIME,
+      `access_window_end` TIME,
+      `valid_from` DATE,
+      `valid_until` DATE,
+      `timezone` VARCHAR(64),
+      `full_name` VARCHAR(256),
+      `email_address` VARCHAR(256),
+      `organization` VARCHAR(256),
+      `organizational_role` VARCHAR(256),
+      PRIMARY KEY (`user_id`),
+      UNIQUE KEY `guacamole_user_single_entity` (`entity_id`),
+      CONSTRAINT `guacamole_user_entity`
+        FOREIGN KEY (`entity_id`)
+        REFERENCES `guacamole_entity` (`entity_id`)
+        ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE `guacamole_user_group` (
+      `user_group_id` int(11) NOT NULL AUTO_INCREMENT,
+      `entity_id` int(11) NOT NULL,
+      `disabled` boolean NOT NULL DEFAULT 0,
+      PRIMARY KEY (`user_group_id`),
+      UNIQUE KEY `guacamole_user_group_single_entity` (`entity_id`),
+      CONSTRAINT `guacamole_user_group_entity`
+        FOREIGN KEY (`entity_id`)
+        REFERENCES `guacamole_entity` (`entity_id`)
+        ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE `guacamole_user_group_member` (
+      `user_group_id` int(11) NOT NULL,
+      `member_entity_id` int(11) NOT NULL,
+      PRIMARY KEY (`user_group_id`, `member_entity_id`),
+      CONSTRAINT `guacamole_user_group_member_parent_id`
+        FOREIGN KEY (`user_group_id`)
+        REFERENCES `guacamole_user_group` (`user_group_id`) ON DELETE CASCADE,
+      CONSTRAINT `guacamole_user_group_member_entity_id`
+        FOREIGN KEY (`member_entity_id`)
+        REFERENCES `guacamole_entity` (`entity_id`) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE guacamole_sharing_profile (
+      `sharing_profile_id` int(11) NOT NULL AUTO_INCREMENT,
+      `sharing_profile_name` varchar(128) NOT NULL,
+      `primary_connection_id` int(11) NOT NULL,
+      PRIMARY KEY (`sharing_profile_id`),
+      UNIQUE KEY `sharing_profile_name_primary` (sharing_profile_name, primary_connection_id),
+      CONSTRAINT `guacamole_sharing_profile_ibfk_1`
+        FOREIGN KEY (`primary_connection_id`)
+        REFERENCES `guacamole_connection` (`connection_id`)
+        ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+
+    CREATE TABLE `guacamole_connection_parameter` (
+      `connection_id` int(_
