@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db-nextcloud
+  namespace: app-rh-adm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db-nextcloud
+  template:
+    metadata:
+      labels:
+        app: db-nextcloud
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:15
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: nextcloud
+            - name: POSTGRES_USER
+              value: nextcloud
+            - name: POSTGRES_PASSWORD
+              value: mynextcloud
+          volumeMounts:
+            - name: db-nextcloud-data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: db-nextcloud-data
+          persistentVolumeClaim:
+            claimName: db-nextcloud-data-pvc
