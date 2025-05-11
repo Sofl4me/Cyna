@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: git
+  namespace: dev-saas
+spec:
+  selector:
+    app: git
+  ports:
+    - port: 80
+      targetPort: 80
