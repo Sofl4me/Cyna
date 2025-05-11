@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: guac-db
+  namespace: app-supp-client
+spec:
+  selector:
+    app: guac-db
+  ports:
+    - port: 3306
+      targetPort: 3306
