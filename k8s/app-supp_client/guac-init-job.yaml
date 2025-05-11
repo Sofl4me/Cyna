@@ -1,0 +1,26 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: guac-db-init
+  namespace: app-supp-client
+spec:
+  template:
+    spec:
+      containers:
+        - name: guac-db-init
+          image: mysql:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              sleep 20 &&
+              echo 'Initialisation de la base Guacamole...' &&
+              mysql -hguac-db -uguacamole -pguacpass guacamole_db < /docker-entrypoint-initdb.d/initdb.sql &&
+              echo '✅ Base Guacamole initialisée avec succès.'
+          volumeMounts:
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+      restartPolicy: OnFailure
+      volumes:
+        - name: initdb
+          configMap:
+            name: guac-init-sql
