@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: app-rh-adm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: db
+          image: postgres:15
+          env:
+            - name: POSTGRES_DB
+              value: postgres
+            - name: POSTGRES_USER
+              value: odoo
+            - name: POSTGRES_PASSWORD
+              value: myodoo
+          volumeMounts:
+            - name: db-odoo-data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: db-odoo-data
+          persistentVolumeClaim:
+            claimName: db-odoo-data-pvc
