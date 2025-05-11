@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kanboard
+  namespace: app-rh-adm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kanboard
+  template:
+    metadata:
+      labels:
+        app: kanboard
+    spec:
+      containers:
+        - name: kanboard
+          image: kanboard/kanboard:latest
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: kanboard-data
+              mountPath: /var/www/app/data
+            - name: kanboard-plugins
+              mountPath: /var/www/app/plugins
+            - name: kanboard-ssl
+              mountPath: /etc/nginx/ssl
+      volumes:
+        - name: kanboard-data
+          persistentVolumeClaim:
+            claimName: kanboard-data-pvc
+        - name: kanboard-plugins
+          persistentVolumeClaim:
+            claimName: kanboard-plugins-pvc
+        - name: kanboard-ssl
+          persistentVolumeClaim:
+            claimName: kanboard-ssl-pvc
