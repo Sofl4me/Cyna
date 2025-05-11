@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: odoo
+  namespace: app-rh-adm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: odoo
+  template:
+    metadata:
+      labels:
+        app: odoo
+    spec:
+      containers:
+        - name: odoo
+          image: registry.gitlab.com/sickow/projet-annuel-cyna/odoo_custom:latest
+          ports:
+            - containerPort: 8069
+          env:
+            - name: POSTGRES_HOST
+              value: db
+            - name: POSTGRES_DB
+              value: postgres
+            - name: POSTGRES_USER
+              value: odoo
+            - name: POSTGRES_PASSWORD
+              value: myodoo
+          volumeMounts:
+            - name: odoo-data
+              mountPath: /var/lib/odoo
+            - name: shared-files
+              mountPath: /mnt/shared_files
+      volumes:
+        - name: odoo-data
+          persistentVolumeClaim:
+            claimName: odoo-data-pvc
+        - name: shared-files
+          persistentVolumeClaim:
+            claimName: shared-files-pvc
