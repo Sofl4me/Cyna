@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: app-supp-client
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+
+    scrape_configs:
+      - job_name: 'prometheus'
+        static_configs:
+          - targets: ['prometheus:9090']
+
+      - job_name: 'mongodbrocket'
+        static_configs:
+          - targets: ['mongodb-exporter:9216']
+
+      - job_name: 'zammad'
+        static_configs:
+          - targets: ['statsd-exporter:9102']
