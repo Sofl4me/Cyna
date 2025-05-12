@@ -2,11 +2,6 @@ default:
   image: hashicorp/terraform:1.6.6
   tags:
     - docker
-  before_script:
-    - terraform --version
-    - cd $TF_FOLDER
-    - terraform init
-    - terraform plan -out=tfplan
 
 variables:
   TF_INPUT: "false"
@@ -20,16 +15,36 @@ stages:
   - terraform
   - deploy
 
-# --- TERRAFORM APPLY PAR MODULE ---
 terraform_aks:
   stage: terraform
   script:
     - cd terraform/aks-cluster
-    - terraform apply -auto-approve
+    - terraform init
+    - terraform plan -out=tfplan
+    - terraform apply -auto-approve tfplan
   only:
     - dev
 
-# --- KUBECTL DEPLOY ---
+terraform_security:
+  stage: terraform
+  script:
+    - cd terraform/group-security
+    - terraform init
+    - terraform plan -out=tfplan
+    - terraform apply -auto-approve tfplan
+  only:
+    - dev
+
+terraform_monitoring:
+  stage: terraform
+  script:
+    - cd terraform/monitoring
+    - terraform init
+    - terraform plan -out=tfplan
+    - terraform apply -auto-approve tfplan
+  only:
+    - dev
+
 deploy_to_aks:
   image: bitnami/kubectl:latest
   stage: deploy
