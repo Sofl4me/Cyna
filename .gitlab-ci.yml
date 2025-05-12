@@ -1,66 +1,43 @@
-stages:
-  - terraform_init
-  - terraform_plan
-  - terraform_apply
-  - deploy_k8s
-
-# Variables globales pour Terraform et Azure
-variables:
-  TF_IN_AUTOMATION: "true"
-  TF_ROOT: "terraform"
-  KUBECONFIG: "/builds/$CI_PROJECT_PATH/kubeconfig"
-
-# Étape 1 : Initialisation de Terraform
-terraform:init:
+default:
   image: hashicorp/terraform:1.6.6
-  stage: terraform_init
-  script:
-    - cd $TF_ROOT
-    - terraform init
-  only:
-    - dev
-
-# Étape 2 : Plan Terraform
-terraform:plan:
-  image: hashicorp/terraform:1.6.6
-  stage: terraform_plan
-  script:
-    - cd $TF_ROOT
-    - terraform plan -out=tfplan
-  only:
-    - dev
-  dependencies:
-    - terraform:init
-
-# Étape 3 : Apply Terraform (avec authentification Azure)
-terraform:apply:
-  image: hashicorp/terraform:1.6.6
-  stage: terraform_apply
-  script:
-    - cd $TF_ROOT
-    - terraform apply -auto-approve tfplan
-  only:
-    - dev
-  dependencies:
-    - terraform:plan
-
-# Étape 4 : Déploiement Kubernetes (kubectl)
-deploy:aks:
-  image:
-    name: lachlanevenson/k8s-kubectl:v1.31.0
-    entrypoint: [""]
-  stage: deploy_k8s
+  tags:
+    - docker
   before_script:
-    - echo "Authentification Azure..."
-    - az login --service-principal -u "$ARM_CLIENT_ID" -p "$ARM_CLIENT_SECRET" --tenant "$ARM_TENANT_ID"
-    - echo "Récupération des identifiants de cluster..."
-    - az aks get-credentials --resource-group aks-cluster-rg --name aks-cyna-cluster --overwrite-existing
+    - terraform --version
+    - cd $TF_FOLDER
+    - terraform init
+    - terraform plan -out=tfplan
+
+variables:
+  TF_INPUT: "false"
+  ARM_CLIENT_ID: "$ARM_CLIENT_ID"
+  ARM_CLIENT_SECRET: "$ARM_CLIENT_SECRET"
+  ARM_SUBSCRIPTION_ID: "$ARM_SUBSCRIPTION_ID"
+  ARM_TENANT_ID: "$ARM_TENANT_ID"
+  TF_VAR_location: "$TF_VAR_location"
+
+stages:
+  - terraform
+  - deploy
+
+# --- TERRAFORM APPLY PAR MODULE ---
+terraform_aks:
+  stage: terraform
   script:
-    - echo "Vérification du cluster..."
-    - kubectl get nodes
-    - echo "Déploiement de l'application..."
+    - cd terraform/aks-cluster
+    - terraform apply -auto-approve
+  only:
+    - dev
+
+# --- KUBECTL DEPLOY ---
+deploy_to_aks:
+  image: bitnami/kubectl:latest
+  stage: deploy
+  tags:
+    - docker
+  script:
+    - az login --service-principal -u "$ARM_CLIENT_ID" -p "$ARM_CLIENT_SECRET" --tenant "$ARM_TENANT_ID"
+    - az aks get-credentials --name aks-cyna-cluster --resource-group aks-cluster-rg --overwrite-existing
     - kubectl apply -f k8s/
   only:
     - dev
-  dependencies:
-    - terraform:apply
