@@ -34,13 +34,23 @@ deploy_to_aks:
     - kubectl apply -f k8s/app-dev_SaaS/frontend-ingress.yaml
     - kubectl apply -f k8s/app-rh_adm/odoo-ingress.yaml
     - kubectl apply -f k8s/app-supp_client/rocketchat-ingress.yaml
+    - kubectl apply -f k8s/app-rh_adm/nextcloud-ingress.yaml
+    - kubectl apply -f k8s/app-rh_adm/kanboard-ingress.yaml
+    - kubectl apply -f k8s/app-supp_client/kibana-ingress.yaml
+    - kubectl apply -f k8s/app-supp_client/prometheus-ingress.yaml
+    - kubectl apply -f k8s/app-supp_client/logstash-ingress.yaml
 
-    #  Supprimer les services LoadBalancer remplacés par des ClusterIP
+    # Supprimer les services LoadBalancer remplacés par des ClusterIP
     - kubectl patch svc frontend -n dev-saas -p '{"spec":{"type":"ClusterIP"}}'
     - kubectl patch svc odoo -n app-rh-adm -p '{"spec":{"type":"ClusterIP"}}'
     - kubectl patch svc rocketchat -n app-supp-client -p '{"spec":{"type":"ClusterIP"}}'
+    - kubectl patch svc nextcloud -n app-rh-adm -p '{"spec":{"type":"ClusterIP"}}'
+    - kubectl patch svc kanboard -n app-rh-adm -p '{"spec":{"type":"ClusterIP"}}'
+    - kubectl patch svc kibana -n app-supp-client -p '{"spec":{"type":"ClusterIP"}}'
+    - kubectl patch svc prometheus -n app-supp-client -p '{"spec":{"type":"ClusterIP"}}'
+    - kubectl patch svc logstash -n app-supp-client -p '{"spec":{"type":"ClusterIP"}}'
 
-    #  Vérifier que les Ingress sont bien appliqués
+    # Vérifier les Ingress déployés
     - echo "🔍 Liste des Ingress :"
     - kubectl get ingress -A
 
