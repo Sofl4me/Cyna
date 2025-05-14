@@ -1,32 +1,49 @@
-# 🚀 Le partenaire- Déploiement Sur le cluster Kubernetes sur Azure via AKS
+# 🚀 Le Partenaire — Deploiement via gitlab sur un cluster kubernetes sur azure via AKS
 
+> **Projet fil rouge DevOps – M1 2025**  
+> Déploiement CI/CD avec GitLab, Docker, WSL2, et registre Harbor auto-hébergé.
 
+---
 
+## 🧩 Présentation
 
+**Le Partenaire** est une application web conteneurisée, conçue pour démontrer une chaîne CI/CD complète :
 
+- 🔧 Build d'image Docker
+- 📦 Hébergement privé via Harbor (HTTP)
+- 🚀 Déploiement automatisé avec GitLab CI/CD
+- 🌐 Architecture fullstack (backend + frontend)
 
+---
 
+## 🛠️ Technologies utilisées
 
+| Composant       | Stack utilisée                  |
+|-----------------|----------------------------------|
+| Backend         | Node.js (Express) / Flask / etc. |
+| Frontend        | React / Vue / HTML-CSS           |
+| Conteneurisation| Docker                           |
+| Registre privé  | Harbor (sans HTTPS)              |
+| CI/CD           | GitLab Pipelines                 |
+| Environnement   | WSL2 sous Windows 11             |
 
+---
 
+## 📂 Structure du projet
 
+---
 
+## ⚙️ Prérequis
 
-Ce projet contient l'image Docker de `Le partenaire`, une application web minimaliste déployée via un registre privé Harbor.
+- ✅ Docker Desktop avec WSL2 actif
+- ✅ Harbor installé en local ou distant (`4.178.186.50`)
+- ✅ `daemon.json` configuré avec l'insecure registry :
 
-## 📦 Contenu
+```json
+{
+  "insecure-registries": ["4.178.186.50"]
+}
+docker build -t Le Partenaire:latest .
 
-- `Dockerfile` : Définit l'image de `MonApp`
-- `monapp/` : Code source de l'application
-- `README.md` : Documentation du projet
-
-## 🛠️ Prérequis
-
-- Docker Desktop installé et fonctionnel
-- Accès à un registre Harbor (ex: `4.178.186.50`)
-- Accès à une machine Ubuntu WSL ou Linux
-
-## 🔧 Build de l'image Docker
-
-```bash
-docker build -t monapp:latest .
+docker tag monapp:latest 4.178.186.50/root/ Le Partenaire:latest
+docker push 4.178.186.50/root/ Le Partenaire:latest
