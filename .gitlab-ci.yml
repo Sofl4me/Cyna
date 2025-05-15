@@ -1,17 +1,58 @@
 default:
-  image: mcr.microsoft.com/azure-cli:2.60.0
+  image: docker:latest
+  services:
+    - docker:dind
   tags:
     - docker
 
 variables:
+  HARBOR_URL: http://4.178.186.50:8080
+  HARBOR_USER: robot$cyna_app+gitlab-ci
+  # HARBOR_PASSWORD = défini dans GitLab CI/CD > Variables
+
   CLUSTER_NAME: "aks-cyna-cluster"
   RESOURCE_GROUP: "aks-cluster-rg"
+  IMAGE_TAG: latest
 
 stages:
+  - build
   - deploy
+
+# ------------- BUILD JOBS -------------
+
+build-and-push-odoo:
+  stage: build
+  script:
+    - echo "$HARBOR_PASSWORD" | docker login $HARBOR_URL -u "$HARBOR_USER" --password-stdin
+    - docker build -t $HARBOR_URL/cyna_app/odoo_custom:$IMAGE_TAG ./odoo_custom
+    - docker push $HARBOR_URL/cyna_app/odoo_custom:$IMAGE_TAG
+
+build-and-push-zammad:
+  stage: build
+  script:
+    - echo "$HARBOR_PASSWORD" | docker login $HARBOR_URL -u "$HARBOR_USER" --password-stdin
+    - docker build -t $HARBOR_URL/cyna_app/zammad-custom:$IMAGE_TAG ./zammad-custom
+    - docker push $HARBOR_URL/cyna_app/zammad-custom:$IMAGE_TAG
+
+build-and-push-frontend:
+  stage: build
+  script:
+    - echo "$HARBOR_PASSWORD" | docker login $HARBOR_URL -u "$HARBOR_USER" --password-stdin
+    - docker build -t $HARBOR_URL/cyna_app/frontend-cyna:$IMAGE_TAG ./frontend-cyna
+    - docker push $HARBOR_URL/cyna_app/frontend-cyna:$IMAGE_TAG
+
+build-and-push-git:
+  stage: build
+  script:
+    - echo "$HARBOR_PASSWORD" | docker login $HARBOR_URL -u "$HARBOR_USER" --password-stdin
+    - docker build -t $HARBOR_URL/cyna_app/git-cyna:$IMAGE_TAG ./git-cyna
+    - docker push $HARBOR_URL/cyna_app/git-cyna:$IMAGE_TAG
+
+# ------------- DEPLOY JOB -------------
 
 deploy_to_aks:
   stage: deploy
+  image: mcr.microsoft.com/azure-cli:2.60.0
   script:
     - az login --service-principal -u "$ARM_CLIENT_ID" -p "$ARM_CLIENT_SECRET" --tenant "$ARM_TENANT_ID"
     - az account set --subscription "$ARM_SUBSCRIPTION_ID"
@@ -19,18 +60,16 @@ deploy_to_aks:
     - az aks install-cli
     - kubectl version --client
 
-    # Appliquer le namespace
+    # Namespace + PVC
     - kubectl apply -f k8s/namespace.yaml
-
-    # Supprimer le PVC bloquant (s’il existe)
     - kubectl delete pvc shared-files-pvc -n app-rh-adm --ignore-not-found
 
-    # Appliquer les manifests des stacks
+    # Apps
     - kubectl apply -f k8s/app-dev_SaaS/
     - kubectl apply -f k8s/app-rh_adm/
     - kubectl apply -f k8s/app-supp_client/
 
-    # Appliquer les fichiers Ingress
+    # Ingress
     - kubectl apply -f k8s/app-dev_SaaS/frontend-ingress.yaml
     - kubectl apply -f k8s/app-rh_adm/odoo-ingress.yaml
     - kubectl apply -f k8s/app-supp_client/rocketchat-ingress.yaml
@@ -40,7 +79,7 @@ deploy_to_aks:
     - kubectl apply -f k8s/app-supp_client/prometheus-ingress.yaml
     - kubectl apply -f k8s/app-supp_client/logstash-ingress.yaml
 
-    # Supprimer les services LoadBalancer remplacés par des ClusterIP
+    # Patch LB → ClusterIP
     - kubectl patch svc frontend -n dev-saas -p '{"spec":{"type":"ClusterIP"}}'
     - kubectl patch svc odoo -n app-rh-adm -p '{"spec":{"type":"ClusterIP"}}'
     - kubectl patch svc rocketchat -n app-supp-client -p '{"spec":{"type":"ClusterIP"}}'
@@ -50,8 +89,7 @@ deploy_to_aks:
     - kubectl patch svc prometheus -n app-supp-client -p '{"spec":{"type":"ClusterIP"}}'
     - kubectl patch svc logstash -n app-supp-client -p '{"spec":{"type":"ClusterIP"}}'
 
-    # Vérifier les Ingress déployés
-    - echo "🔍 Liste des Ingress :"
+    - echo "✅ Déploiement terminé. Ingress en place :"
     - kubectl get ingress -A
 
   only:
