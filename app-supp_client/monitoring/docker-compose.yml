@@ -10,6 +10,11 @@ services:
       - monitoring
       - rocketchat
       - zammad
+    deploy:
+      resources:
+        limits:
+          cpus: "0.7"
+          memory: 768M
 
   grafana:
     image: grafana/grafana
@@ -22,6 +27,11 @@ services:
       - prometheus
     networks:
       - monitoring
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
 
 volumes:
   grafana-storage:

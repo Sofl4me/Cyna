@@ -16,12 +16,22 @@ services:
       - guac-db-init
     networks:
       - guacamole
+    deploy:
+      resources:
+        limits:
+          cpus: "0.7"
+          memory: 512M
 
   guacd:
     image: guacamole/guacd:latest
     restart: always
     networks:
       - guacamole
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
 
   guac-db:
     image: mysql:latest
@@ -35,6 +45,11 @@ services:
       - guac-db:/var/lib/mysql
     networks:
       - guacamole
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
 
   guac-db-init:
     image: mysql:latest
@@ -51,8 +66,20 @@ services:
     restart: "no"
     networks:
       - guacamole
+    deploy:
+      resources:
+        limits:
+          cpus: "0.2"
+          memory: 256M
 
-
+  statsd-exporter:
+    image: prom/statsd-exporter
+    ports:
+      - "9125:9125/udp"
+      - "9100:9100"
+    networks:
+      - guacamole
+    
 networks:
   guacamole:
     driver: bridge

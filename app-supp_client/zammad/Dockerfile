@@ -1,6 +1,6 @@
 FROM ghcr.io/zammad/zammad:6.4.1-64
 
-LABEL maintainer="ton.nom@example.com"
+LABEL maintainer="cyra@company.com"
 LABEL org.opencontainers.image.title="zammad-custom"
 LABEL org.opencontainers.image.version="6.4.1-64"
 LABEL org.opencontainers.image.description="Image optimisée de Zammad basée sur l'image officielle"

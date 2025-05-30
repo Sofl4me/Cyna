@@ -13,9 +13,14 @@ services:
       - POSTGRES_PASSWORD=myodoo
     volumes:
       - odoo_data:/var/lib/odoo
-      - shared_files:/mnt/shared_files  # Volume partagé avec Nextcloud
+      - shared_files:/mnt/shared_files
     networks:
       - app_network
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
 
   db:
     image: postgres:15
@@ -27,6 +32,11 @@ services:
       - db_odoo_data:/var/lib/postgresql/data
     networks:
       - app_network
+    deploy:
+      resources:
+        limits:
+          cpus: "0.7"
+          memory: 768M
 
   nextcloud:
     image: nextcloud
@@ -44,10 +54,15 @@ services:
       - POSTGRES_PASSWORD=mynextcloud
     volumes:
       - nextcloud_data:/var/www/html
-      - shared_files:/mnt/shared  # 🔹 Modifier le chemin du volume partag
+      - shared_files:/mnt/shared
     networks:
       - app_network
-  
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
+
   db-nextcloud:
     image: postgres:15
     container_name: postgres_db_nextcloud
@@ -56,13 +71,18 @@ services:
       - POSTGRES_USER=nextcloud
       - POSTGRES_PASSWORD=mynextcloud
     ports:
-      - "5434:5432"  # 🔹 Port différent de db-odoo
+      - "5434:5432"
     volumes:
       - db_nextcloud_data:/var/lib/postgresql/data
-    #  - ./init-scripts:/docker-entrypoint-initdb.d
     networks:
-      - app_network
-    
+      - app_rh
+      - elasticsearch-net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.7"
+          memory: 768M
+
   kanboard:
     image: kanboard/kanboard:latest
     container_name: kanboard
@@ -73,17 +93,33 @@ services:
       - kanboard_plugins:/var/www/app/plugins
       - kanboard_ssl:/etc/nginx/ssl
     networks:
-      - app_network
-        
+      - app_rh
+      - elasticsearch-net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  statsd-exporter:
+    image: prom/statsd-exporter
+    ports:
+      - "9125:9125/udp"
+      - "9100:9100"
+    networks:
+      - app_rh
+      - elasticsearch-net
+
 volumes:
   odoo_data:
   db_odoo_data:
   nextcloud_data:
   db_nextcloud_data:
-  shared_files:  # Volume partagé entre Odoo et Nextcloud
+  shared_files:
   kanboard_data:
   kanboard_plugins:
   kanboard_ssl:
 
 networks:
-  app_network:
+  app_rh:
+

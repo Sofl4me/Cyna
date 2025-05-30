@@ -5,17 +5,6 @@ provider "azurerm" {
   use_cli = true
 }
 
-# provider "azurerm" {
-#   alias           = "aks"
-#   subscription_id = "906aea49-6c14-451e-926d-4e0d3738700d"
-#   features {}
-#   use_cli = true
-# }
-
-###########################
-# INFRA LDAP + VPN + Harbor (infra)
-###########################
-
 resource "azurerm_resource_group" "ldap_rg" {
   provider = azurerm.infra
   name     = "Group-Security"
@@ -59,7 +48,7 @@ resource "azurerm_network_security_group" "ldap_nsg" {
     access                     = "Allow"
     protocol                   = "Tcp"
     source_port_range          = "*"
-    destination_port_range     = "22"
+    destination_port_range     = "636"
     source_address_prefix      = "*"
     destination_address_prefix = "*"
   }
@@ -148,6 +137,32 @@ resource "azurerm_network_interface" "vpn_nic" {
   }
 }
 
+resource "azurerm_network_security_group" "vpn_nsg" {
+  provider            = azurerm.infra
+  name                = "vpn-nsg"
+  location            = var.location
+  resource_group_name = azurerm_resource_group.ldap_rg.name
+
+  security_rule {
+    name                       = "AllowSSH"
+    priority                   = 1001
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "51100"
+    source_address_prefix      = "*"
+    destination_address_prefix = "*"
+  }
+}
+
+# Association NSG <-> Subnet
+resource "azurerm_subnet_network_security_group_association" "vpn_nsg_assoc" {
+  provider                  = azurerm.infra
+  subnet_id                 = azurerm_subnet.vpn_subnet.id
+  network_security_group_id = azurerm_network_security_group.vpn_nsg.id
+}
+
 resource "azurerm_linux_virtual_machine" "vpn_vm" {
   provider                        = azurerm.infra
   name                            = "vm-vpn"
@@ -204,18 +219,6 @@ resource "azurerm_network_security_group" "harbor_nsg" {
   name                = "harbor-nsg"
   location            = var.location
   resource_group_name = azurerm_resource_group.ldap_rg.name
-
-  security_rule {
-    name                       = "AllowSSH"
-    priority                   = 1001
-    direction                  = "Inbound"
-    access                     = "Allow"
-    protocol                   = "Tcp"
-    source_port_range          = "*"
-    destination_port_range     = "22"
-    source_address_prefix      = "*"
-    destination_address_prefix = "*"
-  }
 
     security_rule {
     name                       = "AllowHTTP"
@@ -294,6 +297,18 @@ resource "azurerm_linux_virtual_machine" "harbor_vm" {
     environment = "harbor"
   }
 }
+
+# provider "azurerm" {
+#   alias           = "aks"
+#   subscription_id = "906aea49-6c14-451e-926d-4e0d3738700d"
+#   features {}
+#   use_cli = true
+# }
+
+###########################
+# INFRA LDAP + VPN + Harbor (infra)
+###########################
+
 
 #######################
 # AKS (provider.aks)

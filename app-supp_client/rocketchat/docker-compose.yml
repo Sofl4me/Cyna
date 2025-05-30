@@ -14,7 +14,11 @@ services:
     depends_on:
       - mongo
     networks:
-      - rocketchat
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
 
   mongo:
     image: mongo:latest
@@ -24,6 +28,11 @@ services:
       - mongo-data:/data/db
     networks:
       - rocketchat
+    deploy:
+      resources:
+        limits:
+          cpus: "0.7"
+          memory: 1024M
   
   mongodb-exporter:
     image: bitnami/mongodb-exporter:latest
@@ -34,6 +43,19 @@ services:
       - "9216:9216"
     depends_on:
       - mongo
+    networks:
+      - rocketchat
+    deploy:
+      resources:
+        limits:
+          cpus: "0.3"
+          memory: 512M
+
+  statsd-exporter:
+    image: prom/statsd-exporter
+    ports:
+      - "9125:9125/udp"
+      - "9100:9100"
     networks:
       - rocketchat
 

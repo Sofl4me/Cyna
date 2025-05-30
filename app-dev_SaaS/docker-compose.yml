@@ -46,5 +46,13 @@ services:
     build: ./git
     volumes:
       - ./git_data:/app
+
+  statsd-exporter:
+    image: prom/statsd-exporter
+    ports:
+      - "9125:9125/udp"
+      - "9100:9100"
+
+
 volumes:
   postgres_data:

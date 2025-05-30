@@ -83,6 +83,11 @@ services:
       ELASTICSEARCH_PASSWORD: ${ELASTICSEARCH_PASS:-zammad}
     networks:
       - zammad
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 2048M
 
   zammad-init:
     <<: *zammad-service
@@ -131,12 +136,22 @@ services:
       - postgresql-data:/var/lib/postgresql/data
     networks:
       - zammad
+    deploy:
+      resources:
+        limits:
+          cpus: "0.7"
+          memory: 768M
 
   zammad-railsserver:
     <<: *zammad-service
     command: ["zammad-railsserver"]
     networks:
       - zammad
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1024M
 
   zammad-redis:
     image: redis:${REDIS_VERSION:-7.4.2-alpine}
@@ -157,12 +172,17 @@ services:
     command: ["zammad-websocket"]
     networks:
       - zammad
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
 
   statsd-exporter:
     image: prom/statsd-exporter
     ports:
       - "9125:9125/udp"
-      - "9102:9102"
+      - "9100:9100"
     networks:
       - zammad
 
